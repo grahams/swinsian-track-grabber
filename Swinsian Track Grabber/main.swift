@@ -17,12 +17,26 @@ import ScriptingBridge
     case rewinding = 0x6b505352 /* 'kPSR' */
 }
 
+/*
+ * Swinsian 3.1 declares name/artist/album as "text or missing value". For
+ * multi-typed properties ScriptingBridge returns an unevaluated SBObject
+ * rather than an NSString, so bridging straight to String aborts. Read them
+ * as Any and resolve with text(_:).
+ */
 @objc protocol SwinsianTrack {
-    @objc optional var name: String {get}
-    @objc optional var artist: String {get}
-    @objc optional var album: String {get}
+    @objc optional var name: Any {get}
+    @objc optional var artist: Any {get}
+    @objc optional var album: Any {get}
     @objc optional var duration: Double {get}
     @objc optional var id: String {get}
+}
+
+func text(_ value: Any?) -> String {
+    var v = value
+    if let ref = v as? SBObject {
+        v = ref.get()
+    }
+    return v as? String ?? ""
 }
 
 @objc protocol swinsianApplication {
@@ -55,9 +69,9 @@ if( SBApplication(bundleIdentifier: "com.swinsian.Swinsian")?.isRunning == true)
             }
             
             let jsonEncoder = JSONEncoder()
-            let resultTrack = JSONSwinsianTrack(trackName: track?.name ?? "",
-                                                trackArtist: track?.artist ?? "",
-                                                trackAlbum: track?.album ?? "",
+            let resultTrack = JSONSwinsianTrack(trackName: text(track?.name ?? nil),
+                                                trackArtist: text(track?.artist ?? nil),
+                                                trackAlbum: text(track?.album ?? nil),
                                                 trackLength: trackLength,
                                                 trackId: track?.id ?? "");
             
